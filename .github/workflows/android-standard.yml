@@ -1,0 +1,39 @@
+name: Android standard APK
+on:
+  push:
+    branches: [feature/android-standard-integration]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify-build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup-build
+      - name: Validate installer syntax
+        run: bash -n scripts/install-standard-android.sh
+      - name: Lint, unit tests and debug APK
+        run: >-
+          ./gradlew --no-daemon --no-configuration-cache --continue
+          "-Peta.buildMetadata=${GITHUB_SHA::7}"
+          :app:lintDebug :app:testDebugUnitTest :app:assembleDebug
+      - name: Upload verified debug APK
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        with:
+          name: eta-standard-android-debug
+          path: app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
+          retention-days: 14
+      - name: Upload failure reports
+        if: failure()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        with:
+          name: android-standard-reports
+          path: |
+            app/build/reports/
+            app/build/test-results/
+          if-no-files-found: ignore
